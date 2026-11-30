@@ -1,6 +1,6 @@
 # IT 388 Prime Knots
 
-Generates and proves every prime knot with up to 17 crossings using Regina.
+Generates and proves every prime knot with up to 16 crossings using Regina.
 MPI splits the work across nodes and OpenMP splits it across the cores of each node.
 
 ## How it works
@@ -36,13 +36,26 @@ Run everything:
 bash scripts/run_all.sh YOUR_ACCOUNT
 ```
 
-This submits the scaling jobs and the 17 crossing census. Results go in `results/`.
+This submits the scaling jobs and the 16 crossing census. Results go in `results/`.
 
 Make the graphs when the jobs finish:
 
 ```bash
 python3 scripts/plot.py results/scaling_1node.csv results/scaling_nodes.csv
 ```
+
+## How many knots each step removed or proved
+
+Each run also writes `funnel_N.csv` (counts for every step and crossing number) and
+`examples_N.txt` (a few example diagrams per step) next to the timing CSV, and prints the
+funnel table at the end of the job output. To draw the examples:
+
+```bash
+pip install --user snappy matplotlib
+python3 scripts/draw_examples.py results/examples_16.txt
+```
+
+The pictures go in `results/examples/`.
 
 ## Quick test
 

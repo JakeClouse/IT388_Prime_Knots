@@ -5,7 +5,7 @@
 #SBATCH --ntasks-per-node=64
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=240G
-#SBATCH --time=04:00:00
+#SBATCH --time=01:00:00
 #SBATCH --output=knots-nodes.%j.out
 
 # Scaling across nodes. run_all.sh submits this with 1, 2, 4 and 8 nodes.

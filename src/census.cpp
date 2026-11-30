@@ -11,6 +11,7 @@
 #include <mpi.h>
 #include <omp.h>
 
+#include <algorithm>
 #include <climits>
 #include <cstdio>
 #include <fstream>
@@ -43,6 +44,48 @@ struct Knot {
     string sig;
     string key;
 };
+
+// What happened at each step, for the funnel table and the example pictures.
+enum Stage {
+    GRAPHS, FLYPE_REMOVED, ALTERNATING, DIAGRAMS, R3_REMOVED, PASS_REMOVED, SIMPLIFY_REMOVED,
+    SNAPPY_FAILED, SNAPPY_MERGED, JONES_PROVED, COVER3_PROVED, COVER4_PROVED, COVER5_PROVED,
+    COVER6_PROVED, RETRY_MERGED, MERGE_DISTINCT, UNRESOLVED, ALT_PROVEN, HYPERBOLIC_PROVEN,
+    CERT_FAILED, NH_SIMPLIFY_REMOVED, UNKNOT_REMOVED, COMPOSITE_REMOVED, TORUS_PROVEN,
+    SATELLITE_PROVEN, NH_MERGED, NH_OPEN, NUM_STAGES
+};
+const string STAGE_NAMES[NUM_STAGES] = {
+    "plantri graphs", "flype_canonical removed", "alternating knots", "switch_crossings diagrams",
+    "randomR3Prefilter removed", "reducingPassCheck removed", "simplifyToLocalMinimum removed",
+    "snappyTri failed (non-hyperbolic)", "snappyTri duplicates merged", "Jones proved distinct",
+    "cover index 3 proved distinct", "cover index 4 proved distinct",
+    "cover index 5 proved distinct", "cover index 6 proved distinct", "retry SnapPy merged",
+    "distinct after merge", "unresolved", "alternating proven prime",
+    "regina_certify hyperbolic proven", "hyperbolic certificate failed",
+    "simplifyExhaustive removed", "unknot removed", "composite removed", "torus knot proven",
+    "satellite proven", "non-hyperbolic duplicates merged", "non-hyperbolic unresolved"};
+const int EXAMPLES = 3;
+
+vector<vector<long>> counts;      // counts[stage][crossings]
+vector<vector<Knot>> examples;    // examples[stage], diagram and the knot it matched
+
+// Keeps the examples with the most crossings.
+void addExample(int stage, const Knot& e) {
+    vector<Knot>& list = examples[stage];
+    if ((int)list.size() < EXAMPLES) {
+        list.push_back(e);
+        return;
+    }
+    int smallest = 0;
+    for (int i = 1; i < (int)list.size(); i++)
+        if (list[i].n < list[smallest].n) smallest = i;
+    if (e.n > list[smallest].n) list[smallest] = e;
+}
+
+// Not thread safe: call it outside OpenMP loops or inside a critical section.
+void record(int stage, int n, const string& diagram = "", const string& other = "") {
+    counts[stage][n]++;
+    if (!diagram.empty()) addExample(stage, {n, false, diagram, other, to_string(stage)});
+}
 
 // Which of two diagrams of the same knot to keep.
 bool better(const Knot& a, const Knot& b) {
@@ -233,6 +276,12 @@ bool shareSig(const vector<string>& a, const vector<string>& b) {
 
 // ---------- Stages ----------
 
+// Counts one event inside an OpenMP loop. The caller adds c and ex to the totals.
+void note(vector<long>& c, vector<Knot>& ex, int stage, int n, const Link& d) {
+    c[stage]++;
+    if (c[stage] <= EXAMPLES) ex.push_back({n, false, d.sig(), "", to_string(stage)});
+}
+
 // 1. plantri graphs -> alternating knots and non-alternating diagrams.
 vector<Knot> generateCandidates(int maxN, const string& plantri) {
     vector<Knot> all;
@@ -241,26 +290,50 @@ vector<Knot> generateCandidates(int maxN, const string& plantri) {
         stringstream in(myGraphs(n, plantri));
         gen_alternating(in, n, [&](AlternatingCandidate&& c) { graphs.push_back(move(c)); });
 
+        counts[GRAPHS][n] += graphs.size();
+
 #pragma omp parallel for schedule(dynamic, 1)
         for (int i = 0; i < (int)graphs.size(); i++) {
             vector<Knot> found;
+            vector<long> c(NUM_STAGES, 0);
+            vector<Knot> ex;
             try {
-                if (flype_canonical(graphs[i].graph)) {
-                    Link alt = graphs[i].alternating;
+                const Link& alt = graphs[i].alternating;
+                if (!flype_canonical(graphs[i].graph)) {
+                    note(c, ex, FLYPE_REMOVED, n, alt);
+                } else {
+                    note(c, ex, ALTERNATING, n, alt);
                     found.push_back({n, true, alt.sig(), snappyTri(alt, TRIES), ""});
                     switch_crossings(graphs[i].graph, [&](Link&& d) {
-                        if (!randomR3Prefilter(d) || !reducingPassCheck(d)) return;
+                        note(c, ex, DIAGRAMS, n, d);
+                        if (!randomR3Prefilter(d)) {
+                            note(c, ex, R3_REMOVED, n, d);
+                            return;
+                        }
+                        if (!reducingPassCheck(d)) {
+                            note(c, ex, PASS_REMOVED, n, d);
+                            return;
+                        }
                         Link s(d);
                         s.simplifyToLocalMinimum();
-                        if ((int)s.size() < n) return;
+                        if ((int)s.size() < n) {
+                            note(c, ex, SIMPLIFY_REMOVED, n, d);
+                            return;
+                        }
                         found.push_back({n, false, d.sig(), snappyTri(d, TRIES), ""});
                     });
                 }
+                for (const Knot& k : found)
+                    if (k.sig.empty()) note(c, ex, SNAPPY_FAILED, n, Link::fromSig(k.diagram));
             } catch (const exception& e) {
                 cerr << "skipped a graph: " << e.what() << '\n';
             }
 #pragma omp critical
-            all.insert(all.end(), found.begin(), found.end());
+            {
+                all.insert(all.end(), found.begin(), found.end());
+                for (int s = 0; s < NUM_STAGES; s++) counts[s][n] += c[s];
+                for (const Knot& e : ex) addExample(stoi(e.key), e);
+            }
         }
     }
     return all;
@@ -274,8 +347,17 @@ vector<Knot> removeDuplicates(const vector<Knot>& knots) {
 
     map<string, int> best;
     for (int i = 0; i < (int)mine.size(); i++) {
-        if (!best.count(mine[i].sig) || better(mine[i], mine[best[mine[i].sig]]))
+        if (!best.count(mine[i].sig)) {
             best[mine[i].sig] = i;
+            continue;
+        }
+        int b = best[mine[i].sig];
+        if (better(mine[i], mine[b])) {
+            record(SNAPPY_MERGED, mine[b].n, mine[b].diagram, mine[i].diagram);
+            best[mine[i].sig] = i;
+        } else {
+            record(SNAPPY_MERGED, mine[i].n, mine[i].diagram, mine[b].diagram);
+        }
     }
     vector<Knot> result;
     for (auto& [sig, i] : best) result.push_back(mine[i]);
@@ -308,12 +390,22 @@ void mergeGroup(const vector<Knot>& knots, const vector<int>& group, vector<int>
         if (!best.count(label[i]) || better(knots[group[i]], knots[group[best[label[i]]]]))
             best[label[i]] = i;
     }
+    for (int i = 0; i < g; i++) {
+        const Knot& kept = knots[group[best[label[i]]]];
+        if (best[label[i]] != i)
+            record(RETRY_MERGED, knots[group[i]].n, knots[group[i]].diagram, kept.diagram);
+    }
     for (auto& [l, a] : best) {
         bool apart = true;
         for (auto& [l2, b] : best)
             if (a != b && !provenApart(knots[group[a]], knots[group[b]])) apart = false;
-        if (apart) finished.push_back(group[a]);
-        else unresolved.push_back(group[a]);
+        if (apart) {
+            finished.push_back(group[a]);
+            record(MERGE_DISTINCT, knots[group[a]].n, knots[group[a]].diagram);
+        } else {
+            unresolved.push_back(group[a]);
+            record(UNRESOLVED, knots[group[a]].n, knots[group[a]].diagram);
+        }
     }
 }
 
@@ -329,7 +421,10 @@ void splitByInvariants(vector<Knot>& hyp, vector<int>& finished, vector<int>& un
 
     vector<int> everyone(hyp.size());
     iota(everyone.begin(), everyone.end(), 0);
+    size_t before = finished.size();
     vector<vector<int>> groups = refine({everyone}, [&](int i) { return hyp[i].key; }, finished);
+    for (size_t i = before; i < finished.size(); i++)
+        record(JONES_PROVED, hyp[finished[i]].n, hyp[finished[i]].diagram);
 
     for (int index = 3; index <= 6; index++) {
         vector<int> todo;
@@ -338,7 +433,10 @@ void splitByInvariants(vector<Knot>& hyp, vector<int>& finished, vector<int>& un
 #pragma omp parallel for schedule(dynamic, 1)
         for (int i = 0; i < (int)todo.size(); i++)
             cover[todo[i]] = cover_homology(Link::fromSig(hyp[todo[i]].diagram), index, 6);
+        before = finished.size();
         groups = refine(groups, [&](int i) { return cover[i]; }, finished);
+        for (size_t i = before; i < finished.size(); i++)
+            record(COVER3_PROVED + index - 3, hyp[finished[i]].n, hyp[finished[i]].diagram);
     }
 
     for (auto& g : groups) mergeGroup(hyp, g, finished, unresolved);
@@ -358,8 +456,14 @@ void proveHyperbolic(const vector<Knot>& hyp, const vector<int>& finished,
         }
     }
     for (int i = 0; i < (int)finished.size(); i++) {
-        if (ok[i]) proven[hyp[finished[i]].n]++;
-        else open[hyp[finished[i]].n]++;
+        const Knot& k = hyp[finished[i]];
+        if (ok[i]) {
+            proven[k.n]++;
+            record(k.alt ? ALT_PROVEN : HYPERBOLIC_PROVEN, k.n, k.diagram);
+        } else {
+            open[k.n]++;
+            record(CERT_FAILED, k.n, k.diagram);
+        }
     }
     for (int i : unresolved) open[hyp[i].n]++;
 }
@@ -391,13 +495,13 @@ void handleNonHyperbolic(vector<Knot>& nonhyp, int maxN, vector<long>& proven,
                 Link s(knot);
                 s.simplifyExhaustive(1, 1);
                 if ((int)s.size() < k.n) {
-                    k.key = "drop";
+                    k.key = "drop simplify";
                     continue;
                 }
             }
             Triangulation<3> c = knot.complement();
             if (c.isSolidTorus()) {
-                k.key = "drop";
+                k.key = "drop unknot";
                 continue;
             }
             string homfly = polynomial(knot, true);
@@ -412,38 +516,93 @@ void handleNonHyperbolic(vector<Knot>& nonhyp, int maxN, vector<long>& proven,
             }
             if (k.key != "open") continue;
             if (regina_certify(c, "satellite")) {
-                if (regina_certify(c, "prime")) k.key = "satellite " + homfly;
-                else k.key = "drop";
-                k.sig = minSig(c);
+                if (regina_certify(c, "prime")) {
+                    k.key = "satellite " + homfly;
+                    k.sig = minSig(c);
+                } else {
+                    k.key = "drop composite";
+                }
             }
         } catch (const exception&) {
         }
     }
 
     vector<Knot> keep;
-    for (const Knot& k : nonhyp)
-        if (k.key != "drop") keep.push_back(k);
+    for (const Knot& k : nonhyp) {
+        if (k.key == "drop simplify") record(NH_SIMPLIFY_REMOVED, k.n, k.diagram);
+        else if (k.key == "drop unknot") record(UNKNOT_REMOVED, k.n, k.diagram);
+        else if (k.key == "drop composite") record(COMPOSITE_REMOVED, k.n, k.diagram);
+        else keep.push_back(k);
+    }
     vector<int> dest(keep.size(), 0);
     vector<Knot> all = sendTo(keep, dest);
     if (myRank != 0) return;
 
     map<string, vector<int>> byKey;
     for (int i = 0; i < (int)all.size(); i++) {
-        if (all[i].key == "open") open[all[i].n]++;
-        else byKey[all[i].key].push_back(i);
+        if (all[i].key == "open") {
+            open[all[i].n]++;
+            record(NH_OPEN, all[i].n, all[i].diagram);
+        } else {
+            byKey[all[i].key].push_back(i);
+        }
     }
     for (auto& [key, members] : byKey) {
         // Torus knots with the same p,q are the same knot. Satellites are the
         // same knot if their signatures match.
+        bool torus = key.rfind("torus", 0) == 0;
         map<string, int> best;
         for (int i : members) {
-            string id = key.rfind("torus", 0) == 0 ? key : all[i].sig;
+            string id = torus ? key : all[i].sig;
             if (!best.count(id) || better(all[i], all[best[id]])) best[id] = i;
         }
-        for (auto& [id, i] : best) {
-            if (best.size() == 1) proven[all[i].n]++;
-            else open[all[i].n]++;
+        for (int i : members) {
+            int b = best[torus ? key : all[i].sig];
+            if (b != i) record(NH_MERGED, all[i].n, all[i].diagram, all[b].diagram);
         }
+        for (auto& [id, i] : best) {
+            if (best.size() == 1) {
+                proven[all[i].n]++;
+                record(torus ? TORUS_PROVEN : SATELLITE_PROVEN, all[i].n, all[i].diagram);
+            } else {
+                open[all[i].n]++;
+                record(NH_OPEN, all[i].n, all[i].diagram);
+            }
+        }
+    }
+}
+
+// Prints the funnel table and writes funnel_N.csv and examples_N.txt next to the timing CSV.
+void writeFunnel(int maxN, const string& csv, vector<Knot>& allExamples) {
+    string dir = csv.rfind('/') == string::npos ? "" : csv.substr(0, csv.rfind('/') + 1);
+    ofstream funnel(dir + "funnel_" + to_string(maxN) + ".csv");
+    funnel << "step";
+    for (int n = 3; n <= maxN; n++) funnel << "," << n;
+    funnel << ",total\n";
+    cout << "\nstep, at " << maxN << " crossings, all crossings\n";
+    for (int s = 0; s < NUM_STAGES; s++) {
+        long total = 0;
+        funnel << STAGE_NAMES[s];
+        for (int n = 3; n <= maxN; n++) {
+            funnel << "," << counts[s][n];
+            total += counts[s][n];
+        }
+        funnel << "," << total << "\n";
+        if (total > 0) cout << STAGE_NAMES[s] << ", " << counts[s][maxN] << ", " << total << '\n';
+    }
+
+    // Keep the examples with the most crossings for each step.
+    sort(allExamples.begin(), allExamples.end(),
+        [](const Knot& a, const Knot& b) { return a.n > b.n; });
+    vector<int> used(NUM_STAGES, 0);
+    ofstream ex(dir + "examples_" + to_string(maxN) + ".txt");
+    for (const Knot& e : allExamples) {
+        int s = stoi(e.key);
+        if (used[s] == EXAMPLES) continue;
+        used[s]++;
+        ex << STAGE_NAMES[s] << "\t" << e.n << "\t" << Link::fromSig(e.diagram).pd() << "\t";
+        if (!e.sig.empty()) ex << Link::fromSig(e.sig).pd();
+        ex << "\n";
     }
 }
 
@@ -474,6 +633,8 @@ int main(int argc, char** argv) {
     }
 
     vector<long> proven(maxN + 1, 0), open(maxN + 1, 0);
+    counts.assign(NUM_STAGES, vector<long>(maxN + 1, 0));
+    examples.assign(NUM_STAGES, {});
     double t0 = now();
 
     vector<Knot> candidates = generateCandidates(maxN, plantri);
@@ -501,6 +662,15 @@ int main(int argc, char** argv) {
     vector<long> provenAll(maxN + 1), openAll(maxN + 1);
     MPI_Reduce(proven.data(), provenAll.data(), maxN + 1, MPI_LONG, MPI_SUM, 0, MPI_COMM_WORLD);
     MPI_Reduce(open.data(), openAll.data(), maxN + 1, MPI_LONG, MPI_SUM, 0, MPI_COMM_WORLD);
+    for (int s = 0; s < NUM_STAGES; s++) {
+        vector<long> total(maxN + 1);
+        MPI_Reduce(counts[s].data(), total.data(), maxN + 1, MPI_LONG, MPI_SUM, 0, MPI_COMM_WORLD);
+        counts[s] = total;
+    }
+    vector<Knot> myExamples;
+    for (auto& e : examples) myExamples.insert(myExamples.end(), e.begin(), e.end());
+    vector<int> toZero(myExamples.size(), 0);
+    vector<Knot> allExamples = sendTo(myExamples, toZero);
 
     int status = 0;
     if (myRank == 0) {
@@ -523,6 +693,8 @@ int main(int argc, char** argv) {
         out << maxN << "," << numRanks << "," << threads << "," << numRanks * threads << ","
             << t5 - t0 << "," << t1 - t0 << "," << t2 - t1 << "," << t3 - t2 << ","
             << t4 - t3 << "," << t5 - t4 << '\n';
+
+        writeFunnel(maxN, csv, allExamples);
     }
     MPI_Finalize();
     return status;

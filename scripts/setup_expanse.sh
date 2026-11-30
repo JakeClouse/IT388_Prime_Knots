@@ -8,10 +8,7 @@ REPO=$(pwd)
 JOBS=${JOBS:-8}
 mkdir -p $PREFIX/src $PREFIX/bin
 
-if command -v module > /dev/null 2>&1; then
-    module purge
-    module load cpu gcc openmpi cmake
-fi
+source $REPO/scripts/env.sh
 
 # Libraries Regina needs, without root access.
 if [ ! -x $PREFIX/bin/micromamba ]; then
@@ -32,26 +29,29 @@ if [ ! -x $PREFIX/bin/plantri ]; then
     cp plantri $PREFIX/bin/
 fi
 
+# The libraries above use a newer C++ runtime than the gcc module, so link everything to it.
+LINK="-L$PREFIX/env/lib -Wl,--enable-new-dtags -Wl,-rpath,$PREFIX/env/lib -Wl,-rpath,$PREFIX/regina/lib64 -Wl,-rpath,$PREFIX/regina/lib"
+
 # Regina engine only
 if [ ! -x $PREFIX/regina/bin/regina-engine-config ]; then
     cd $PREFIX/src
     curl -sLO https://github.com/regina-normal/regina/releases/download/regina-7.4.1/regina-7.4.1.tar.gz
     tar xzf regina-7.4.1.tar.gz
+    rm -rf regina-7.4.1/build
     mkdir -p regina-7.4.1/build
     cd regina-7.4.1/build
     cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$PREFIX/regina \
         -DCMAKE_PREFIX_PATH=$PREFIX/env -DDISABLE_GUI=1 -DDISABLE_PYTHON=1 -DDISABLE_UTILS=1 \
-        -DBUILD_TESTING=OFF
+        -DCMAKE_EXE_LINKER_FLAGS="$LINK" -DCMAKE_SHARED_LINKER_FLAGS="$LINK"
     make -j$JOBS
     make install
 fi
 
 # This project
-export PATH=$PREFIX/regina/bin:$PREFIX/bin:$PATH
-export LD_LIBRARY_PATH=$PREFIX/regina/lib:$PREFIX/env/lib:$LD_LIBRARY_PATH
 cd $REPO
+rm -rf build
 mkdir -p build
 cd build
-cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS="$LINK"
 make -j$JOBS
 echo "Done. census is at $REPO/build/census"

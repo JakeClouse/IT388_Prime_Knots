@@ -9,5 +9,5 @@ sbatch --account=$1 scripts/scaling_1node.sb
 for n in 1 2 4 8; do
     sbatch --account=$1 --nodes=$n scripts/scaling_nodes.sb
 done
-sbatch --account=$1 scripts/census17.sb
+sbatch --account=$1 scripts/census16.sb
 squeue -u $USER
