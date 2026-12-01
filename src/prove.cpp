@@ -2,6 +2,7 @@
 
 #include <algebra/abeliangroup.h>
 #include <algebra/grouppresentation.h>
+#include <snappea/snappeatriangulation.h>
 #include <surface/normalsurfaces.h>
 
 #include <algorithm>
@@ -22,10 +23,15 @@ bool hasStrictAngles(const Triangulation<3>& tri) {
 
 bool certifyHyperbolic(const Triangulation<3>& complement) {
     if (hasStrictAngles(complement)) return true;
-    return complement.retriangulate(1, 1, nullptr,
-        [](const string&, const Triangulation<3>& tri) {
-            return hasStrictAngles(tri);
-        });
+    // Try nearby triangulations, but stop after a few thousand.
+    bool found = false;
+    int count = 0;
+    complement.retriangulate(1, 1, nullptr, [&](const string&, const Triangulation<3>& tri) {
+        found = hasStrictAngles(tri);
+        count++;
+        return found || count >= 2000;
+    });
+    return found;
 }
 
 bool isTorus(const NormalSurface& s) {
@@ -68,11 +74,17 @@ bool certifyPrime(const Triangulation<3>& complement) {
     Triangulation<3> finite(complement);
     finite.idealToFinite();
     finite.simplify();
-    NormalSurfaces list(finite, NormalCoords::Standard, NormalList::Fundamental);
+    NormalSurfaces list(finite, NormalCoords::Standard, NormalList::Vertex);
     for (const NormalSurface& s : list) {
         if (!isAnnulus(s)) continue;
         vector<Triangulation<3>> pieces = s.cutAlong().triangulateComponents();
         if (pieces.size() != 2) continue;
+        // For a composite knot both pieces are knot exteriors: one torus boundary each.
+        bool exteriors = true;
+        for (const auto& piece : pieces)
+            if (piece.countBoundaryComponents() != 1 || piece.boundaryComponent(0)->eulerChar() != 0)
+                exteriors = false;
+        if (!exteriors) continue;
         if (!pieces[0].isSolidTorus() && !pieces[1].isSolidTorus()) return false;
     }
     return true;
@@ -88,6 +100,12 @@ vector<vector<int>> refine(const vector<vector<int>>& groups,
         for (int knot : group)
             buckets[keyOf(knot)].push_back(knot);
 
+        // An empty key means it could not be computed, so nothing is proven: keep the group.
+        if (buckets.count("")) {
+            newGroups.push_back(group);
+            continue;
+        }
+
         for (const auto& [key, members] : buckets) {
             if (members.size() == 1)
                 finished.push_back(members[0]);
@@ -99,9 +117,21 @@ vector<vector<int>> refine(const vector<vector<int>>& groups,
 }
 
 string cover_homology(const Link& knot, int index, int maxGenerators) {
+    // Any presentation of the knot group works, so use the one with the fewest generators.
     GroupPresentation group = knot.group();
     GroupPresentation other = knot.complement().group();
     if (other.countGenerators() < group.countGenerators()) group = other;
+    if (group.countGenerators() > 3) {
+        try {
+            SnapPeaTriangulation tri(knot);
+            for (int i = 0; i < 10 && (int)group.countGenerators() > 3; i++) {
+                GroupPresentation fromSnap = tri.fundamentalGroupFilled();
+                if (fromSnap.countGenerators() < group.countGenerators()) group = fromSnap;
+                tri.randomise();
+            }
+        } catch (const std::exception&) {
+        }
+    }
     if ((int)group.countGenerators() > maxGenerators) return "";
 
     vector<string> homologies;

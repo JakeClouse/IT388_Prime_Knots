@@ -5,27 +5,25 @@
 #SBATCH --ntasks-per-node=128
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=240G
-#SBATCH --time=04:00:00
+#SBATCH --time=01:00:00
 #SBATCH --output=knots-1node.%j.out
 
-# Strong scaling on one node, plus several problem sizes.
+# Strong scaling on one node (1 to 128 cores) for three problem sizes.
 source scripts/env.sh
-CSV=results/scaling_1node.csv
-mkdir -p results
+mkdir -p results/scaling_1node
 
 run() {
     export OMP_NUM_THREADS=$3
-    srun --mpi=pmi2 -N 1 -n $2 -c $3 build/census $1 --csv $CSV
+    srun --mpi=pmi2 -N 1 -n $2 -c $3 build/census $1 --csv results/scaling_1node/timing.csv
 }
 
 for n in 11 12 13; do
     run $n 1 1
     run $n 1 2
-    run $n 2 2
-    run $n 4 2
-    run $n 8 2
-    run $n 16 2
-    run $n 32 2
-    run $n 64 2
+    run $n 1 4
+    run $n 2 4
+    run $n 4 4
+    run $n 8 4
+    run $n 16 4
+    run $n 32 4
 done
-run 14 64 2

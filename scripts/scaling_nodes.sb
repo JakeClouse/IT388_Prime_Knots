@@ -2,14 +2,13 @@
 #SBATCH --job-name=knots-nodes
 #SBATCH --partition=compute
 #SBATCH --nodes=1
-#SBATCH --ntasks-per-node=64
-#SBATCH --cpus-per-task=2
+#SBATCH --ntasks-per-node=32
+#SBATCH --cpus-per-task=4
 #SBATCH --mem=240G
-#SBATCH --time=01:00:00
+#SBATCH --time=00:30:00
 #SBATCH --output=knots-nodes.%j.out
 
-# Scaling across nodes. run_all.sh submits this with 1, 2, 4 and 8 nodes.
+# Scaling across nodes at 14 crossings. run_all.sh submits this with 1, 2 and 4 nodes.
 source scripts/env.sh
-mkdir -p results
-export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
-srun --mpi=pmi2 build/census 14 --csv results/scaling_nodes.csv
+mkdir -p results/nodes_$SLURM_NNODES
+srun --mpi=pmi2 build/census 14 --csv results/nodes_$SLURM_NNODES/timing.csv

@@ -1,0 +1,21 @@
+[0s] started with 32 ranks
+[0s] generating 3 crossings
+[0s] generating 4 crossings
+[0s] generating 5 crossings
+[0s] generating 6 crossings
+[0s] generating 7 crossings
+[1s] generating 8 crossings
+[1s] generating 9 crossings
+[1s] generating 10 crossings
+[1s] generating 11 crossings
+[1s] generating 12 crossings
+[2s] generating 13 crossings
+[3s] generating 14 crossings
+[16s] generating 15 crossings
+[108s] 1. generate done
+[108s] 2. remove duplicates done
+[232s] 3. split by invariants done
+[250s] 4. prove hyperbolic done
+srun: Job step aborted: Waiting up to 32 seconds for job step to finish.
+slurmstepd: error: *** JOB 56170488 ON exp-2-33 CANCELLED AT 2026-11-30T20:02:22 DUE TO TIME LIMIT ***
+slurmstepd: error: *** STEP 56170488.0 ON exp-2-33 CANCELLED AT 2026-11-30T20:02:22 DUE TO TIME LIMIT ***

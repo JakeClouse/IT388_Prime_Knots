@@ -52,6 +52,12 @@ if(PK_WITH_REGINA)
         add_executable(census src/census.cpp)
         target_link_libraries(census PRIVATE knot_generate knot_classify MPI::MPI_CXX OpenMP::OpenMP_CXX)
     endif()
+
+    # Checks a finished census against the published tables.
+    if(OpenMP_FOUND)
+        add_executable(compare src/compare.cpp)
+        target_link_libraries(compare PRIVATE knot_classify OpenMP::OpenMP_CXX)
+    endif()
 endif()
 
 if(BUILD_TESTING)

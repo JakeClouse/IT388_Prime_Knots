@@ -1,0 +1,32 @@
+class published ours matched result
+3a-torus 1 1 1 ok
+4a-hyp 1 1 1 ok
+5a-hyp 1 1 1 ok
+5a-torus 1 1 1 ok
+6a-hyp 3 3 3 ok
+7a-hyp 6 6 6 ok
+7a-torus 1 1 1 ok
+8a-hyp 18 18 18 ok
+8n-hyp 2 2 2 ok
+8n-torus 1 1 1 ok
+9a-hyp 40 40 40 ok
+9a-torus 1 1 1 ok
+9n-hyp 8 8 8 ok
+10a-hyp 123 123 123 ok
+10n-hyp 41 41 41 ok
+10n-torus 1 1 1 ok
+11a-hyp 366 366 366 ok
+11a-torus 1 1 1 ok
+11n-hyp 185 185 185 ok
+12a-hyp 1288 1288 1288 ok
+12n-hyp 888 888 888 ok
+13a-hyp 4877 4877 4877 ok
+13a-torus 1 1 1 ok
+13n-hyp 5108 5108 5108 ok
+13n-satellite 2 2 2 ok
+14a-hyp 19536 19536 19536 ok
+14n-hyp 27433 27433 27433 ok
+14n-torus 1 1 1 ok
+14n-satellite 2 2 2 ok
+total published=59937 matched=59937
+ALL KNOTS MATCH THE PUBLISHED TABLES

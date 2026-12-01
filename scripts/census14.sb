@@ -1,0 +1,14 @@
+#!/bin/bash
+#SBATCH --job-name=knots-14
+#SBATCH --partition=compute
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=32
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=240G
+#SBATCH --time=01:00:00
+#SBATCH --output=knots-14.%j.out
+
+# The final census of prime knots up to 14 crossings. Its results are the ones to present.
+source scripts/env.sh
+mkdir -p results/final
+srun --mpi=pmi2 build/census 14 --csv results/final/timing.csv

@@ -15,7 +15,8 @@ if [ ! -x $PREFIX/bin/micromamba ]; then
     cd $PREFIX
     curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj bin/micromamba
 fi
-if [ ! -d $PREFIX/env ]; then
+if [ ! -f $PREFIX/env/lib/libgmp.so ]; then
+    rm -rf $PREFIX/env
     $PREFIX/bin/micromamba create -y -p $PREFIX/env -c conda-forge gmp libxml2 libxml2-devel zlib lmdb
 fi
 
@@ -27,6 +28,17 @@ if [ ! -x $PREFIX/bin/plantri ]; then
     cd plantri55
     make plantri
     cp plantri $PREFIX/bin/
+fi
+
+# Burton's published tables, for checking our results
+if [ ! -f $PREFIX/published/16n-hyp.csv ]; then
+    mkdir -p $PREFIX/published
+    cd $PREFIX/published
+    curl -sLO https://www.maths.uq.edu.au/~bab/knots/all_3-12.tar.bz2
+    curl -sLO https://www.maths.uq.edu.au/~bab/knots/all_13-16.tar.bz2
+    tar xjf all_3-12.tar.bz2
+    tar xjf all_13-16.tar.bz2
+    cp 3-12/*.csv 13-16/*.csv .
 fi
 
 # The libraries above use a newer C++ runtime than the gcc module, so link everything to it.
@@ -54,4 +66,8 @@ mkdir -p build
 cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS="$LINK"
 make -j$JOBS
+if [ ! -x census ] || [ ! -x compare ]; then
+    echo "census or compare was not built: check that cmake found MPI and OpenMP above"
+    exit 1
+fi
 echo "Done. census is at $REPO/build/census"

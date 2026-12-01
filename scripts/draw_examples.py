@@ -8,8 +8,8 @@ import matplotlib.pyplot as plt
 import spherogram
 from spherogram.links import orthogonal
 
-# Usage: python3 scripts/draw_examples.py results/examples_17.txt
-# Draws every example into results/examples/ (needs: pip install snappy matplotlib)
+# Usage: python3 scripts/draw_examples.py results/final/examples_14.txt
+# Draws every example into a folder named after the file (needs: pip install snappy matplotlib)
 
 GAP = 2.5
 
@@ -21,6 +21,7 @@ def read_pd(text):
 def draw_diagram(ax, pd):
     verts, arrows, crossings = orthogonal.OrthogonalLinkDiagram(spherogram.Link(pd)).plink_data()
     unders = {}
+    # plink_data is (under, over) with y pointing down, matplotlib flips y, so c[1] gets the gap.
     for c in crossings:
         unders.setdefault(c[1], []).append(c[0])
 
@@ -49,7 +50,7 @@ def draw_diagram(ax, pd):
     ax.axis("off")
 
 
-out_dir = os.path.join(os.path.dirname(sys.argv[1]), "examples")
+out_dir = os.path.splitext(sys.argv[1])[0]   # e.g. results/final/examples_14/
 os.makedirs(out_dir, exist_ok=True)
 with open(sys.argv[1]) as f:
     lines = [line.rstrip("\n").split("\t") for line in f if line.strip()]
