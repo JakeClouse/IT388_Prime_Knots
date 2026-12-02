@@ -1,0 +1,15 @@
+#!/bin/bash
+#SBATCH --job-name=knots-compare
+#SBATCH --partition=shared
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=32
+#SBATCH --mem=64G
+#SBATCH --time=00:30:00
+#SBATCH --output=knots-compare.%j.out
+
+# Checks the final census against Burton's published tables, knot by knot.
+# Usage: sbatch --export=ALL,N=14 scripts/compare.sb   (N defaults to 14)
+source scripts/env.sh
+N=${N:-14}
+build/compare $N results/final/knots_$N $HOME/knots/published

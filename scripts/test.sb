@@ -1,0 +1,18 @@
+#!/bin/bash
+#SBATCH --job-name=knots-test
+#SBATCH --partition=shared
+#SBATCH --nodes=1
+#SBATCH --ntasks=4
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=32G
+#SBATCH --time=00:30:00
+#SBATCH --output=knots-test.%j.out
+
+# Quick check: unit tests, thread placement, census up to 13 crossings,
+# and comparison with the published tables.
+source scripts/env.sh
+mkdir -p results/test
+cd build && ctest --output-on-failure && cd ..
+OMP_DISPLAY_AFFINITY=true srun --mpi=pmi2 build/census 9 --csv results/test/affinity.csv | grep -iE "thread|level"
+srun --mpi=pmi2 build/census 13 --csv results/test/timing.csv
+OMP_NUM_THREADS=16 build/compare 13 results/test/knots_13 $HOME/knots/published

@@ -1,0 +1,29 @@
+step,3,4,5,6,7,8,9,10,11,12,13,14,total
+plantri graphs,1,1,2,3,10,27,101,364,1610,7202,34659,170692,214672
+flype_canonical removed,0,0,0,0,3,9,60,241,1243,5914,29781,151156,188407
+alternating knots,1,1,2,3,7,18,41,123,367,1288,4878,19536,26265
+switch_crossings diagrams,0,0,0,4,14,112,441,3165,19332,120548,922258,6467542,7533416
+randomR3Prefilter removed,0,0,0,4,12,83,321,2411,14819,92080,710753,4997901,5818384
+reducingPassCheck removed,0,0,0,0,2,12,62,340,2360,16262,126931,947321,1093290
+simplifyToLocalMinimum removed,0,0,0,0,0,0,0,0,0,0,0,0,0
+snappyTri failed (non-hyperbolic),1,0,1,0,1,5,1,13,5,38,194,882,1141
+snappyTri duplicates merged,0,0,0,0,0,10,50,360,1964,11280,79273,494004,586941
+Jones proved distinct,0,0,0,1,0,5,11,48,146,545,3715,16328,20799
+cover index 3 proved distinct,0,1,1,1,4,7,22,45,222,784,2410,12017,15514
+cover index 4 proved distinct,0,0,0,0,1,1,3,25,50,241,1227,5309,6857
+cover index 5 proved distinct,0,0,0,1,1,7,12,45,130,578,2442,11828,15044
+cover index 6 proved distinct,0,0,0,0,0,0,0,1,3,28,191,1470,1693
+cover index 7 proved distinct,0,0,0,0,0,0,0,0,0,0,0,16,16
+retry SnapPy merged,0,0,0,0,0,0,0,0,0,0,0,1,1
+distinct after merge,0,0,0,0,0,0,0,0,0,0,0,1,1
+unresolved,0,0,0,0,0,0,0,0,0,0,0,0,0
+alternating proven prime,0,1,1,3,6,18,40,123,366,1288,4877,19536,26259
+regina_certify hyperbolic proven,0,0,0,0,0,2,8,41,185,888,5108,27433,33665
+hyperbolic certificate failed,0,0,0,0,0,0,0,0,0,0,0,0,0
+simplifyExhaustive removed,0,0,0,0,0,0,0,0,4,38,187,811,1040
+unknot removed,0,0,0,0,0,0,0,0,0,0,0,0,0
+composite removed,0,0,0,0,0,0,0,0,0,0,0,2,2
+torus knot proven,1,0,1,0,1,1,1,1,1,0,1,1,9
+satellite proven,0,0,0,0,0,0,0,0,0,0,2,2,4
+non-hyperbolic duplicates merged,0,0,0,0,0,4,0,12,0,0,4,66,86
+non-hyperbolic unresolved,0,0,0,0,0,0,0,0,0,0,0,0,0

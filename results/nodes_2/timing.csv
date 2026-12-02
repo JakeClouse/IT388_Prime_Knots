@@ -1,0 +1,2 @@
+max_crossings,ranks,threads,cores,total_s,generate_s,dedup_s,refine_s,certify_s,nonhyperbolic_s,match
+14,64,4,256,34.42,9.32498,0.286992,15.931,1.19238,7.68461,1
